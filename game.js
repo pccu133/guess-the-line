@@ -95,7 +95,9 @@ async function playClip(slot, id, from, to) {
       playerVars: { autoplay: 1, controls: 0, disablekb: 1, playsinline: 1, rel: 0, start: Math.floor(from), origin: location.origin },
       events: {
         onReady() { if (job.dead) return; job.p.seekTo(from, true); job.p.playVideo();
-          poll = setInterval(() => { if (started && job.p.getCurrentTime() >= to) { job.p.pauseVideo(); finish(true); } }, 40); },
+          poll = setInterval(() => { if (!started) return; const t = job.p.getCurrentTime();
+            if (from > 5) waiting(t < from - 5); // 秒數跳回開頭＝中途插播廣告
+            if (t >= to) { job.p.pauseVideo(); finish(true); } }, 40); },
         onStateChange(e) { if (e.data === 1 && !started) { started = true; waiting(false); setTimeout(() => { if (!job.dead) $("clip").classList.add("clear"); }, 3800); } // YouTube 標題約 3 秒後消失
            if (e.data === 0) finish(true); },
         onError() { finish(false); }
