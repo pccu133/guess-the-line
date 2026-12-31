@@ -14,7 +14,8 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem("line." + 
 const save = (k, v) => { try { localStorage.setItem("line." + k, JSON.stringify(v)); return true; } catch { return false; } };
 
 /* ---------- 題庫：網站題庫＋本機修改 ---------- */
-let edits = load("edits", {});            // { id: 題目 或 null(刪除) }
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname); // 題庫管理只在本機開放
+let edits = LOCAL ? load("edits", {}) : {};            // { id: 題目 或 null(刪除) }
 const bank = () => {
   const m = new Map(window.QUESTIONS.map(q => [q.id, q]));
   for (const [id, q] of Object.entries(edits)) q ? m.set(id, q) : m.delete(id);
@@ -390,6 +391,8 @@ $("qExport").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 $("qUndo").onclick = () => { if (!confirm("這台瀏覽器上的題庫修改會全部清掉，且無法復原。確定？")) return; edits = {}; save("edits", edits); $("qForm").reset(); listBank(); };
+
+if (LOCAL) $("goBank").hidden = false; else { $("goBank").remove(); $("dBank").remove(); }
 
 /* ---------- 海報細節與觀眾席 ---------- */
 $("dots").innerHTML = [0, 1, 2].flatMap(y => [0, 1, 2].map(x => {
