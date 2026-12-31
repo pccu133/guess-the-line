@@ -78,9 +78,17 @@ async function playClip(slot, id, from, to) {
   try { YT = await Promise.race([loadYT(), new Promise((_, no) => setTimeout(() => no(new Error("逾時")), 10000))]); } catch { return false; }
   if (job.dead) return false;
   return new Promise(done => {
-    let started = false, poll;
-    const finish = ok => { clearInterval(poll); clearTimeout(limit); job.end = null; done(ok); };
-    const limit = setTimeout(() => { if (!started) finish(false); }, 12000);
+    let started = false, poll, last = 0, moved = Date.now();
+    // 正式網址會先播 YouTube 廣告：狀態停在 -1、秒數一直往前。廣告期間拿掉遮罩並開放點按，讓玩家看得到、按得到「略過」
+    const waiting = on => { if (slot !== "player") return; $("clip").classList.toggle("wait", on); $("answer").placeholder = on ? "廣告播完就開始，沒動靜請點一下影片" : "輸入下一句台詞"; };
+    const finish = ok => { clearInterval(poll); clearInterval(limit); waiting(false); job.end = null; done(ok); };
+    const limit = setInterval(() => {
+      if (started) return clearInterval(limit);
+      const t = job.p?.getCurrentTime?.() || 0, step = t - last; last = t;
+      if (step > 0 && step < 2) { moved = Date.now(); waiting(true); }
+      else if (Date.now() - moved > 15000) finish(false);
+      else if (Date.now() - moved > 4000) waiting(true); // 手機可能擋自動播放，要玩家自己點
+    }, 500);
     job.end = () => finish(false);
     job.p = new YT.Player(slot, {
       host: "https://www.youtube-nocookie.com", videoId: id, width: "100%", height: "100%",
@@ -88,7 +96,7 @@ async function playClip(slot, id, from, to) {
       events: {
         onReady() { if (job.dead) return; job.p.seekTo(from, true); job.p.playVideo();
           poll = setInterval(() => { if (started && job.p.getCurrentTime() >= to) { job.p.pauseVideo(); finish(true); } }, 40); },
-        onStateChange(e) { if (e.data === 1 && !started) { started = true; setTimeout(() => { if (!job.dead) $("clip").classList.add("clear"); }, 3800); } // YouTube 標題約 3 秒後消失
+        onStateChange(e) { if (e.data === 1 && !started) { started = true; waiting(false); setTimeout(() => { if (!job.dead) $("clip").classList.add("clear"); }, 3800); } // YouTube 標題約 3 秒後消失
            if (e.data === 0) finish(true); },
         onError() { finish(false); }
       }
